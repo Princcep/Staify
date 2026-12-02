@@ -31,34 +31,59 @@ module.exports.createListing = async (req, res) => {
 
     const location = req.body.listing.location;
 
-    const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(location)}&format=json&limit=1`,
-        {
-            headers: {
-                "User-Agent": "Staify"
+    let mapLocationUnavailable = false;
+    try {
+        const response = await fetch(
+            `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(location)}&format=jsonv2&limit=1`,
+            {
+                headers: {
+                    "Accept": "application/json",
+                    "User-Agent": "Staify/1.0"
+                }
             }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Location service returned HTTP ${response.status}`);
         }
-    );
 
-    const data = await response.json();
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.toLowerCase().includes("application/json")) {
+            throw new Error(`Location service returned ${contentType || "an unknown content type"} instead of JSON`);
+        }
 
-    if (data.length > 0) {
+        const data = await response.json();
+        if (!Array.isArray(data)) {
+            throw new Error("Location service returned an unexpected response");
+        }
+        if (data.length === 0) {
+            req.flash("error","Location not found");
+            return res.redirect("/listings/new");
+        }
+
+        const longitude = Number(data[0].lon);
+        const latitude = Number(data[0].lat);
+        if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+            throw new Error("Location service returned invalid coordinates");
+        }
+
         newListing.geometry = {
             type: "Point",
-            coordinates: [
-                parseFloat(data[0].lon),
-                parseFloat(data[0].lat)
-            ]
+            coordinates: [longitude, latitude]
         };
-    }
-    if(data.length==0){
-        req.flash("error","Location not found");
-        return res.redirect("/listings/new");
+    } catch (error) {
+        console.error("Listing location lookup failed:", error);
+        mapLocationUnavailable = true;
     }
 
     await newListing.save();
 
-    req.flash("success", "new listing created");
+    req.flash(
+        "success",
+        mapLocationUnavailable
+            ? "Listing created, but its map location is temporarily unavailable."
+            : "new listing created"
+    );
     res.redirect("/listings");
 };
 

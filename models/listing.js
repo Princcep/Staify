@@ -36,12 +36,10 @@ const listingSchema = new mongoose.Schema({
     geometry:{
         type:{
         type:String,
-        enum:['Point'],
-        required:true
+        enum:['Point']
     },
     coordinates:{
-        type:[Number],
-        required:true
+        type:[Number]
     }
     }
 });

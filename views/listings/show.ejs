@@ -84,6 +84,7 @@
 <div class="col-6 offset-3 mb-3">
   <h3>where you"ll be</h3>
 
+<%if(listing.geometry && listing.geometry.coordinates && listing.geometry.coordinates.length === 2){%>
 <div id="map" style="height:400px;"></div>
 
 <script>
@@ -92,6 +93,9 @@ let listingLocation = "<%= listing.location %>";
 </script>
 
 <script src="/js/map.js"></script>
+<%}else{%>
+<p>Map location is temporarily unavailable.</p>
+<%}%>
 </div>
     
 </div>
